@@ -1,46 +1,675 @@
 
-<!--
-SUBJECT SELECTOR:
-Options are populated dynamically from samples.json.
-Changing the selected subject triggers optionChanged()
-in app.js, refreshing all charts and demographic metrics.
--->
+<!DOCTYPE html>
 
 <!--
-KEY PERFORMANCE INDICATORS:
-Displays distinct OTU count, total microbial abundance,
-and reported weekly washing frequency.
-Element IDs connect these cards to app.js.
+============================================================
+PROJECT: Biodiversity Analytics Dashboard
+AUTHOR: Marlyng Morales
+CREDENTIALS: MBA | MS Data Analytics
+LAST UPDATED: November 2026
+
+PURPOSE:
+Explore microbial biodiversity through interactive
+visualizations and subject-level demographic analysis.
+
+APPLICATION ARCHITECTURE:
+- index.html: Dashboard structure and responsive styling
+- app.js: Data processing and interactive visualizations
+- samples.json: Source research dataset
+
+TECHNOLOGIES:
+HTML5, CSS3, JavaScript, D3.js and Plotly.js
+
+PROJECT HISTORY:
+Originally developed as a data analytics bootcamp project.
+Modernized in November 2026 for professional portfolio use.
+============================================================
 -->
 
-<!--
-DEMOGRAPHIC PROFILE:
-D3.js dynamically inserts metadata associated with
-the currently selected subject.
--->
+<html lang="en">
 
-<!--
-HORIZONTAL BAR CHART:
-Displays the ten most abundant microbial OTUs
-for the selected subject.
--->
+<head>
 
-<!--
-DONUT CHART:
-Visualizes relative microbial composition among
-the ten most abundant OTUs.
-The original gauge ID is retained for JS compatibility.
--->
+    <meta charset="UTF-8">
 
-<!--
-BUBBLE CHART:
-Displays microbial abundance across OTU identifiers.
-Bubble size represents abundance, while color
-distinguishes OTU identifiers.
--->
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
-<!--
-EXTERNAL DEPENDENCIES:
-Version-specific libraries improve reproducibility.
-D3.js and Plotly.js must load before app.js.
--->
+    <meta name="author" content="Marlyng Morales">
+
+    <meta name="description"
+          content="Interactive microbial biodiversity analytics dashboard.">
+
+    <title>Biodiversity Analytics Dashboard</title>
+
+    <style>
+
+        /* DESIGN SYSTEM
+           Centralized colors maintain consistent branding
+           and simplify future design modifications. */
+
+        :root {
+            --navy: #0f2038;
+            --teal: #0f766e;
+            --light-teal: #5eead4;
+            --background: #f1f5f9;
+            --white: #ffffff;
+            --text: #334155;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        /* DASHBOARD HEADER
+           Establishes project identity, research context
+           and professional author attribution. */
+
+        .header {
+            background: linear-gradient(
+                120deg, #0f2038, #173b53
+            );
+            color: white;
+            padding: 48px 24px;
+        }
+
+        .header-content {
+            max-width: 1440px;
+            margin: auto;
+        }
+
+        .eyebrow {
+            color: var(--light-teal);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .header h1 {
+            font-size: clamp(28px, 4vw, 42px);
+            line-height: 1.2;
+            margin: 12px 0;
+            font-weight: 650;
+        }
+
+        .header p {
+            color: #cbd5e1;
+            margin: 8px 0;
+        }
+
+        .author {
+            margin-top: 20px;
+            color: #cbd5e1;
+            font-size: 13px;
+        }
+
+        /* MAIN DASHBOARD
+           Limits content width on large displays. */
+
+        .dashboard {
+            max-width: 1440px;
+            margin: auto;
+            padding: 28px 24px;
+        }
+
+        /* SUBJECT SELECTION TOOLBAR
+           Provides the primary filtering control
+           for selecting individual research subjects. */
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .toolbar h2 {
+            margin: 0;
+            font-size: 19px;
+            color: var(--navy);
+        }
+
+        .toolbar p {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .selector {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        label {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        select {
+            min-width: 130px;
+            padding: 10px 14px;
+            background: white;
+            color: var(--navy);
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        select:focus {
+            outline: 2px solid var(--teal);
+            outline-offset: 2px;
+        }
+
+        /* KPI CARDS
+           Values are calculated dynamically by app.js
+           whenever the selected subject changes. */
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--teal);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 3px 10px
+                rgba(15, 32, 56, 0.04);
+        }
+
+        .kpi-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .kpi-value {
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--navy);
+            margin: 10px 0;
+        }
+
+        .kpi-description {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        /* ANALYTICS GRID
+           Organizes demographic information and
+           visualizations using responsive CSS Grid. */
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns:
+                minmax(210px, 0.8fr)
+                minmax(0, 1.6fr)
+                minmax(0, 1.6fr);
+            gap: 20px;
+            align-items: start;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            min-width: 0;
+            box-shadow: 0 3px 10px
+                rgba(15, 32, 56, 0.04);
+        }
+
+        .card h2 {
+            margin: 0 0 6px;
+            color: var(--navy);
+            font-size: 18px;
+        }
+
+        .card-description {
+            color: var(--muted);
+            font-size: 13px;
+            margin: 0 0 15px;
+        }
+
+        /* DEMOGRAPHIC METADATA
+           Styles subject attributes inserted
+           dynamically through D3.js. */
+
+        .metadata-row {
+            padding: 11px 0;
+            border-bottom: 1px solid var(--border);
+            overflow-wrap: anywhere;
+        }
+
+        .metadata-row:last-child {
+            border-bottom: none;
+        }
+
+        .metadata-row strong {
+            display: block;
+            color: var(--muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .metadata-row div {
+            color: var(--navy);
+            font-size: 14px;
+            font-weight: 500;
+            margin-top: 3px;
+        }
+
+        /* CHART CONTAINERS
+           Flexible widths allow Plotly visualizations
+           to adapt to available screen space. */
+
+        .chart {
+            width: 100%;
+            min-width: 0;
+            min-height: 300px;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        /* RESEARCH CONTEXT
+           Provides background information and
+           explains the analytical purpose. */
+
+        .research-note {
+            margin-top: 24px;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            border-radius: 12px;
+            padding: 22px;
+        }
+
+        .research-note h3 {
+            margin: 0 0 8px;
+            color: var(--teal);
+            font-size: 16px;
+        }
+
+        .research-note p {
+            margin: 0;
+            font-size: 14px;
+        }
+
+        /* PROFESSIONAL FOOTER
+           Includes author credentials, portfolio
+           navigation and research attribution. */
+
+        footer {
+            background: var(--navy);
+            color: #cbd5e1;
+            text-align: center;
+            padding: 30px 20px;
+            font-size: 13px;
+            margin-top: 20px;
+        }
+
+        footer strong {
+            color: white;
+        }
+
+        footer a {
+            color: var(--light-teal);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* RESPONSIVE DESIGN
+           Adapts the dashboard for tablets
+           and smaller desktop displays. */
+
+        @media (max-width: 1100px) {
+
+            .analytics-grid {
+                grid-template-columns:
+                    repeat(2, minmax(0, 1fr));
+            }
+
+            .profile-card {
+                grid-column: 1 / -1;
+            }
+
+            #sample-metadata {
+                display: grid;
+                grid-template-columns:
+                    repeat(3, minmax(0, 1fr));
+                gap: 12px;
+            }
+        }
+
+        /* MOBILE RESPONSIVENESS
+           Stacks dashboard cards vertically
+           to improve readability on phones. */
+
+        @media (max-width: 700px) {
+
+            .header {
+                padding: 32px 20px;
+            }
+
+            .dashboard {
+                padding: 20px 12px;
+            }
+
+            .kpi-grid,
+            .analytics-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #sample-metadata {
+                grid-template-columns:
+                    repeat(2, minmax(0, 1fr));
+            }
+
+            .card {
+                padding: 12px;
+            }
+
+            .kpi-card {
+                padding: 18px;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- DASHBOARD HEADER -->
+
+    <header class="header">
+
+        <div class="header-content">
+
+            <div class="eyebrow">
+                Research Intelligence | Data Analytics
+            </div>
+
+            <h1>Biodiversity Analytics Dashboard</h1>
+
+            <p>
+                Interactive microbial diversity,
+                abundance and demographic analysis.
+            </p>
+
+            <div class="author">
+                Developed by Marlyng Morales |
+                MBA | MS Data Analytics
+            </div>
+
+        </div>
+
+    </header>
+
+    <main class="dashboard">
+
+        <!-- SUBJECT SELECTOR
+             Options are populated from samples.json.
+             Changing the subject triggers optionChanged()
+             in app.js to refresh dashboard content. -->
+
+        <section class="toolbar">
+
+            <div>
+
+                <h2>Interactive Data Explorer</h2>
+
+                <p>
+                    Select a subject to explore
+                    individual microbial observations.
+                </p>
+
+            </div>
+
+            <div class="selector">
+
+                <label for="selDataset">
+                    Subject ID
+                </label>
+
+                <select id="selDataset"
+                        onchange="optionChanged(this.value)">
+                </select>
+
+            </div>
+
+        </section>
+
+        <!-- KEY PERFORMANCE INDICATORS
+             Element IDs connect each metric to app.js.
+             Values update when a new subject is selected. -->
+
+        <section class="kpi-grid"
+                 aria-label="Sample metrics">
+
+            <article class="kpi-card">
+
+                <div class="kpi-label">
+                    Observed OTU Richness
+                </div>
+
+                <div class="kpi-value"
+                     id="kpi-diversity">—</div>
+
+                <div class="kpi-description">
+                    Number of distinct OTUs observed
+                </div>
+
+            </article>
+
+            <article class="kpi-card">
+
+                <div class="kpi-label">
+                    Total Sample Abundance
+                </div>
+
+                <div class="kpi-value"
+                     id="kpi-abundance">—</div>
+
+                <div class="kpi-description">
+                    Sum of microbial sample values
+                </div>
+
+            </article>
+
+            <article class="kpi-card">
+
+                <div class="kpi-label">
+                    Washing Frequency
+                </div>
+
+                <div class="kpi-value"
+                     id="kpi-washing">—</div>
+
+                <div class="kpi-description">
+                    Reported weekly washing frequency
+                </div>
+
+            </article>
+
+        </section>
+
+        <!-- INTERACTIVE ANALYTICS SECTION -->
+
+        <section class="analytics-grid">
+
+            <!-- DEMOGRAPHIC PROFILE
+                 D3.js dynamically inserts metadata
+                 associated with the selected subject. -->
+
+            <article class="card profile-card">
+
+                <h2>Subject Profile</h2>
+
+                <p class="card-description">
+                    Demographic information
+                </p>
+
+                <div id="sample-metadata"
+                     aria-live="polite">
+                    Loading dataset...
+                </div>
+
+            </article>
+
+            <!-- HORIZONTAL BAR CHART
+                 Displays the ten most abundant OTUs
+                 for the selected subject. -->
+
+            <article class="card">
+
+                <h2>Abundance Ranking</h2>
+
+                <p class="card-description">
+                    Most abundant microbial observations
+                </p>
+
+                <div id="bar" class="chart"></div>
+
+            </article>
+
+            <!-- DONUT CHART
+                 Displays relative composition among
+                 the ten most abundant OTUs.
+                 The original gauge ID is retained
+                 for JavaScript compatibility. -->
+
+            <article class="card">
+
+                <h2>Microbial Composition</h2>
+
+                <p class="card-description">
+                    Relative abundance within the top 10 OTUs
+                </p>
+
+                <div id="gauge" class="chart"></div>
+
+            </article>
+
+            <!-- BUBBLE CHART
+                 Displays abundance across OTU identifiers.
+                 Bubble size represents sample abundance.
+                 Color distinguishes OTU identifiers. -->
+
+            <article class="card full-width">
+
+                <h2>Distribution Analysis</h2>
+
+                <p class="card-description">
+                    Explore microbial abundance
+                    and distribution across OTU identifiers.
+                </p>
+
+                <div id="bubble" class="chart"></div>
+
+            </article>
+
+        </section>
+
+        <!-- RESEARCH BACKGROUND -->
+
+        <section class="research-note">
+
+            <h3>Research Context</h3>
+
+            <p>
+                This dashboard explores the Belly Button
+                Biodiversity dataset, which catalogs
+                microbial observations collected from
+                human navels. The analytical framework
+                demonstrates interactive visualization,
+                exploratory data analysis and
+                dynamic data filtering.
+            </p>
+
+        </section>
+
+    </main>
+
+    <!-- AUTHOR INFORMATION AND RESEARCH ATTRIBUTION -->
+
+    <footer>
+
+        <strong>Marlyng Morales</strong>
+
+        <p>
+            MBA | MS Data Analytics |
+            Graduate Certificate in Finance
+        </p>
+
+        <p>
+            Financial &amp; Data Analytics Consultant
+        </p>
+
+        <p>
+
+            <a href="https://github.com/Marlyng26"
+               target="_blank"
+               rel="noopener noreferrer">
+                GitHub Portfolio
+            </a>
+
+            &nbsp; | &nbsp;
+
+            <a href="http://robdunnlab.com/projects/belly-button-biodiversity/results-and-data/"
+               target="_blank"
+               rel="noopener noreferrer">
+                Original Research &amp; Dataset
+            </a>
+
+        </p>
+
+        <p>Research Analytics Portfolio</p>
+
+    </footer>
+
+    <!-- EXTERNAL DEPENDENCIES
+         Version-specific libraries support reproducibility.
+         D3.js and Plotly.js must load before app.js.
+         The JSON dataset is retrieved through app.js. -->
+
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+    <script src="./app.js"></script>
+
+</body>
+
+</html>
+
