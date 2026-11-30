@@ -1,56 +1,46 @@
-<!DOCTYPE html>
-<html lang="en">
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="ie=edge">
-  <title>Bellybutton Biodiversity</title>
-  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
-</head>
+<!--
+SUBJECT SELECTOR:
+Options are populated dynamically from samples.json.
+Changing the selected subject triggers optionChanged()
+in app.js, refreshing all charts and demographic metrics.
+-->
 
-<body>
+<!--
+KEY PERFORMANCE INDICATORS:
+Displays distinct OTU count, total microbial abundance,
+and reported weekly washing frequency.
+Element IDs connect these cards to app.js.
+-->
 
-  <div class="container">
-    <div class="row">
-      <div class="col-md-12 jumbotron text-center">
-        <h1>Belly Button Biodiversity Dashboard</h1>
-        <p>Use the interactive charts below to explore the dataset</p>
-      </div>
-    </div>
-    <div class="row">
-      <div class="col-md-2">
-        <div class="well">
-          <h5>Test Subject ID No.:</h5>
-          <select id="selDataset" onchange="optionChanged(this.value)"></select>
-        </div>
-        <div class="panel panel-primary">
-          <div class="panel-heading">
-            <h3 class="panel-title">Demographic Info</h3>
-          </div>
-          <div id="sample-metadata" class="panel-body"></div>
-        </div>
-      </div>
-      <div class="col-md-5">
-        <div id="bar"></div>
-      </div>
-      <div class="col-md-5">
-        <div id="gauge"></div>
-      </div>
-    </div>
-    <div class="row">
-      <div class="col-md-12">
-        <div id="bubble"></div>
-      </div>
-    </div>
-  </div>
+<!--
+DEMOGRAPHIC PROFILE:
+D3.js dynamically inserts metadata associated with
+the currently selected subject.
+-->
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/5.5.0/d3.js"></script>
-  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
-  <script src="./app.js"></script>
-  <!-- <script src="./static/js/bonus.js"></script> -->
-  <script src="./samples.json"></script>
+<!--
+HORIZONTAL BAR CHART:
+Displays the ten most abundant microbial OTUs
+for the selected subject.
+-->
 
-</body>
+<!--
+DONUT CHART:
+Visualizes relative microbial composition among
+the ten most abundant OTUs.
+The original gauge ID is retained for JS compatibility.
+-->
 
-</html>
+<!--
+BUBBLE CHART:
+Displays microbial abundance across OTU identifiers.
+Bubble size represents abundance, while color
+distinguishes OTU identifiers.
+-->
+
+<!--
+EXTERNAL DEPENDENCIES:
+Version-specific libraries improve reproducibility.
+D3.js and Plotly.js must load before app.js.
+-->
