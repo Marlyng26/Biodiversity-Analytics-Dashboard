@@ -1,159 +1,298 @@
 
+// Biodiversity Analytics Dashboard
+// Author: Marlyng Morales
+// MBA | MS Data Analytics
 
-    // create the function that pulls data and generates the plots for the id 
-function getPlot(id) {
-    
-    // get the data from the json file
-    d3.json("./samples.json").then((data)=> {
-        console.log(data)
+const DATA_URL = "./samples.json";
 
-        var wfreq = data.metadata.map(d => d.wfreq)
-        console.log(`Washing Freq: ${wfreq}`)
+let dataset;
 
-        // filter sample values by id 
-        var samples = data.samples.filter(s => s.id.toString() === id)[0];
+const palette = [
+    "#0F766E",
+    "#14B8A6",
+    "#2563EB",
+    "#38BDF8",
+    "#6366F1",
+    "#94A3B8",
+    "#0891B2",
+    "#475569",
+    "#99F6E4",
+    "#CBD5E1"
+];
 
-        console.log(samples);
+const chartConfig = {
+    responsive: true,
+    displaylogo: false,
+    modeBarButtonsToRemove: [
+        "lasso2d",
+        "select2d"
+    ]
+};
 
-        // get only top 10 sample values to plot and reverse for the plotly
-        var sampleValues = samples.sample_values.slice(0, 10).reverse();
+const baseLayout = {
+    font: {
+        family: "Arial, sans-serif",
+        color: "#334155",
+        size: 12
+    },
+    paper_bgcolor: "#FFFFFF",
+    plot_bgcolor: "#FFFFFF",
+    autosize: true,
+    margin: {
+        l: 85,
+        r: 25,
+        t: 55,
+        b: 55
+    }
+};
 
-        // get only top 10 otu ids for the plot
-        var idValues = (samples.otu_ids.slice(0, 10)).reverse();
-        
-        // get the otu id's to the desired form for the plot
-        var idOtu = idValues.map(d => "OTU " + d)
+// Initialize dashboard
+async function init() {
+    try {
+        dataset = await d3.json(DATA_URL);
 
-        console.log(`OTU IDS: ${idOtu}`)
-
-        // get the top 10 labels for the plot
-        var labels = samples.otu_labels.slice(0, 10);
-
-        console.log(`Sample Values: ${sampleValues}`)
-        console.log(`Id Values: ${idValues}`)
-
-        
-        // create trace variable for the plot
-        var trace = {
-            x: sampleValues,
-            y: idOtu,
-            text: labels,
-            type:"bar",
-            orientation: "h",
-        };
-
-        // create data variable
-        var data = [trace];
-
-        // create layout variable to set plots layout
-        var layout = {
-            title: "Top 10 OTU",
-            yaxis:{
-                tickmode:"linear",
-            },
-            margin: {
-                l: 100,
-                r: 100,
-                t: 30,
-                b: 20
-            }
-        };
-
-        // create the bar plot
-        Plotly.newPlot("bar", data, layout);
-
-       
-        // create the trace  bubble chart
-        var trace1 = {
-            x: samples.otu_ids,
-            y: samples.sample_values,
-            mode: "markers",
-            marker: {
-                size: samples.sample_values,
-                color: samples.otu_ids
-            },
-            text: samples.otu_labels
-
-        };
-
-        // set the layout for the bubble plot
-        var layout = {
-            xaxis:{title: "OTU ID"},
-            height: 600,
-            width: 1300
-        };
-
-        // create the data variable 
-        var data1 = [trace1];
-
-        // create the bubble plot
-        Plotly.newPlot("bubble", data1, layout); 
-
-        // create pie chart
-        var tracePie = {
-            labels: idOtu,
-            values:sampleValues,
-            type:"pie",
+        if (!dataset || !dataset.names.length) {
+            throw new Error("No sample data available.");
         }
 
-        var data = [tracePie]
-        
-        
-        Plotly.newPlot("gauge", data)
+        const dropdown = d3.select("#selDataset");
 
-    });    
-}
-    
-// create the function to get the necessary data
-function getInfo(id) {
-    // read the json file to get data
-    d3.json("./samples.json").then((data)=> {
-        
-        // get the metadata info for the demographic panel
-        var metadata = data.metadata;
+        dropdown.selectAll("option").remove();
 
-        console.log(metadata)
+        dropdown.selectAll("option")
+            .data(dataset.names)
+            .enter()
+            .append("option")
+            .text(id => id)
+            .attr("value", id => id);
 
-        // filter meta data info by id
-        var result = metadata.filter(meta => meta.id.toString() === id)[0];
+        optionChanged(dataset.names[0]);
 
-        // select demographic panel to put data
-        var demographicInfo = d3.select("#sample-metadata");
-        
-        // empty the demographic info panel each time before getting new id info
-        demographicInfo.html("");
+    } catch (error) {
+        console.error("Dashboard initialization failed:", error);
 
-        // grab the necessary demographic data data for the id and append the info to the panel
-        Object.entries(result).forEach((key) => {   
-                demographicInfo.append("h5").text(key[0].toUpperCase() + ": " + key[1] + "\n");    
-        });
-    });
+        d3.select("#sample-metadata")
+            .text("Unable to load the dataset. Please verify the JSON file path.");
+    }
 }
 
-// create the function for the change event
+// Update dashboard when a subject is selected
 function optionChanged(id) {
-    getPlot(id);
-    getInfo(id);
+    if (!dataset) return;
+
+    const sample = dataset.samples.find(
+        item => String(item.id) === String(id)
+    );
+
+    const metadata = dataset.metadata.find(
+        item => String(item.id) === String(id)
+    );
+
+    if (!sample || !metadata) {
+        console.error("Selected subject was not found.");
+        return;
+    }
+
+    renderBarChart(sample);
+    renderBubbleChart(sample);
+    renderDonutChart(sample);
+    renderMetadata(metadata);
 }
 
-// create the function for the initial data rendering
-function init() {
-    // select dropdown menu 
-    var dropdown = d3.select("#selDataset");
+// Prepare top 10 microbial observations
+function getTopObservations(sample) {
+    return sample.otu_ids.map((id, index) => ({
+        id: id,
+        value: sample.sample_values[index],
+        label: sample.otu_labels[index]
+    }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10);
+}
 
-    // read the data 
-    d3.json("./samples.json").then((data)=> {
-        console.log(data)
+// Horizontal bar chart
+function renderBarChart(sample) {
+    const observations = getTopObservations(sample)
+        .reverse();
 
-        // get the id data to the dropdwown menu
-        data.names.forEach(function(name) {
-            dropdown.append("option").text(name).property("value");
-        });
+    const trace = {
+        x: observations.map(item => item.value),
+        y: observations.map(item => `OTU ${item.id}`),
+        text: observations.map(item => item.label),
+        type: "bar",
+        orientation: "h",
+        marker: {
+            color: "#0F766E",
+            line: {
+                width: 0
+            }
+        },
+        hovertemplate:
+            "%{y}<br>" +
+            "Abundance: %{x}<br>" +
+            "%{text}<extra></extra>"
+    };
 
-        // call the functions to display the data and the plots to the page
-        getPlot(data.names[0]);
-        getInfo(data.names[0]);
+    const layout = {
+        ...baseLayout,
+        title: {
+            text: "Top 10 Microbial OTUs",
+            font: { size: 17 }
+        },
+        height: 420,
+        xaxis: {
+            title: "Microbial Abundance",
+            gridcolor: "#E2E8F0"
+        },
+        yaxis: {
+            automargin: true,
+            type: "category"
+        }
+    };
+
+    Plotly.react("bar", [trace], layout, chartConfig);
+}
+
+// Bubble chart
+function renderBubbleChart(sample) {
+    const maximum = Math.max(
+        1, ...sample.sample_values
+    );
+
+    const trace = {
+        x: sample.otu_ids,
+        y: sample.sample_values,
+        text: sample.otu_labels,
+        mode: "markers",
+        type: "scatter",
+        marker: {
+            size: sample.sample_values,
+            sizemode: "area",
+            sizeref: 2 * maximum / (65 ** 2),
+            sizemin: 4,
+            color: sample.otu_ids,
+            colorscale: "Teal",
+            opacity: 0.75,
+            line: {
+                color: "#FFFFFF",
+                width: 1
+            }
+        },
+        hovertemplate:
+            "OTU ID: %{x}<br>" +
+            "Abundance: %{y}<br>" +
+            "%{text}<extra></extra>"
+    };
+
+    const layout = {
+        ...baseLayout,
+        title: {
+            text: "Microbial Abundance & Distribution",
+            font: { size: 17 }
+        },
+        height: 460,
+        xaxis: {
+            title: "Operational Taxonomic Unit ID",
+            gridcolor: "#E2E8F0"
+        },
+        yaxis: {
+            title: "Microbial Abundance",
+            gridcolor: "#E2E8F0"
+        }
+    };
+
+    Plotly.react("bubble", [trace], layout, chartConfig);
+}
+
+// Donut chart
+function renderDonutChart(sample) {
+    const observations = getTopObservations(sample);
+
+    const trace = {
+        labels: observations.map(
+            item => `OTU ${item.id}`
+        ),
+        values: observations.map(item => item.value),
+        type: "pie",
+        hole: 0.55,
+        marker: {
+            colors: palette
+        },
+        textinfo: "percent",
+        hovertemplate:
+            "%{label}<br>" +
+            "Abundance: %{value}<br>" +
+            "%{percent}<extra></extra>"
+    };
+
+    const layout = {
+        ...baseLayout,
+        title: {
+            text: "Top 10 Microbial Composition",
+            font: { size: 17 }
+        },
+        height: 420,
+        margin: {
+            l: 20,
+            r: 20,
+            t: 55,
+            b: 55
+        },
+        legend: {
+            orientation: "h",
+            font: { size: 10 }
+        }
+    };
+
+    Plotly.react("gauge", [trace], layout, chartConfig);
+}
+
+// Display demographic information
+function renderMetadata(metadata) {
+    const panel = d3.select("#sample-metadata");
+
+    panel.html("");
+
+    const fieldLabels = {
+        id: "Subject ID",
+        ethnicity: "Ethnicity",
+        gender: "Gender",
+        age: "Age",
+        location: "Location",
+        bbtype: "Belly Button Type",
+        wfreq: "Weekly Washing Frequency"
+    };
+
+    Object.entries(metadata).forEach(([key, value]) => {
+        const row = panel.append("div")
+            .attr("class", "metadata-row");
+
+        row.append("strong")
+            .text(fieldLabels[key] || key);
+
+        row.append("div")
+            .text(value ?? "Not available");
     });
+
+    // Optional KPI cards for the redesigned HTML
+    const sample = dataset.samples.find(
+        item => String(item.id) === String(metadata.id)
+    );
+
+    if (sample) {
+        d3.select("#kpi-diversity")
+            .text(new Set(sample.otu_ids).size);
+
+        d3.select("#kpi-abundance")
+            .text(d3.sum(sample.sample_values)
+                .toLocaleString());
+
+        d3.select("#kpi-washing")
+            .text(metadata.wfreq ?? "N/A");
+    }
 }
 
 init();
+
+
+   
